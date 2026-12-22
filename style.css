@@ -115,3 +115,17 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes pulse { 50% { filter: brightness(1.12); } }
 .pmsg { min-height: 5.5rem; text-align: center; font-size: 1.35rem; font-weight: 800; color: #5b5770; padding: .5rem 0 1.5rem; line-height: 1.4; }
 [data-st="first"] .pmsg { color: #2fb36d; font-size: 1.6rem; }
+
+/* Tiếng riêng (cô 22/12) */
+.jlab { text-align: left; font-weight: 800; color: #5b5770; margin-top: .3rem; }
+.jlab small { font-weight: 600; color: #a29db5; }
+.sgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.stile { border: 3px solid #eadff0; background: #fff; border-radius: 16px; padding: .45rem .2rem .4rem; display: flex; flex-direction: column; align-items: center; gap: .1rem; font-weight: 800; color: #5b5770; transition: transform .1s; }
+.stile .se { font-size: 2rem; line-height: 1.1; }
+.stile .sn { font-size: .85rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stile:active { transform: scale(.94); }
+.stile.on { border-color: #e8505b; background: #fff0f1; box-shadow: 0 3px 0 #e8505b; color: #e8505b; }
+.stile.taken { opacity: .38; filter: grayscale(1); }
+.stile.taken .sn { font-style: italic; }
+.pchip .se { border: 0; background: none; font-size: 1.25rem; padding: 0; line-height: 1; cursor: pointer; }
+.wemoji { margin-right: .15em; }

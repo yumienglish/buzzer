@@ -1,0 +1,21 @@
+Sounds in this folder are CC0 (public domain) from Freesound.org, trimmed + volume-levelled:
+- duck.mp3: "quack quack.SRBD.wav" by martian (CC0) - https://freesound.org/s/547601/
+- cat.mp3: "cat meow" by tuberatanka (CC0) - https://freesound.org/s/110011/
+- dog.mp3: "WoofBig.wav" by Wdomino (CC0) - https://freesound.org/s/517128/
+- frog.mp3: "Frog Croak" by willcarpenter3 (CC0) - https://freesound.org/s/716959/
+- cow.mp3: "Cow Moo" by invertedturtle (CC0) - https://freesound.org/s/546481/
+- pig.mp3: "Pig Oink" by qubodup (CC0) - https://freesound.org/s/442906/
+- goat.mp3: "mini Goat Baa" by satoristudios3 (CC0) - https://freesound.org/s/677218/
+- lion.mp3: "poujade_eva_2020_2021_RoarOfLion(son2).wav" by iut_Paris8 (CC0) - https://freesound.org/s/567803/
+- monkey.mp3: "Monkey Imitation 3" by AntumDeluge (CC0) - https://freesound.org/s/417823/
+- rooster.mp3: "Rooster Crow 1" by BenjaminNelan (CC0) - https://freesound.org/s/435508/
+- airhorn.mp3: "Airhorn" by jacksonacademyashmore (CC0) - https://freesound.org/s/414208/
+- boing.mp3: "cartoon-sound-double-boing" by sdroliasnick (CC0) - https://freesound.org/s/731261/
+- laser.mp3: "Laser Zaps.wav" by Glitchedtones (CC0) - https://freesound.org/s/375926/
+- coin.mp3: "Coin Pickup Sound V 0.2" by Davidsraba (CC0) - https://freesound.org/s/347174/
+- kazoo.mp3: "kazoo excess.wav" by Saltbearer (CC0) - https://freesound.org/s/506308/
+- carhorn.mp3: "Car horn beep beep two beeps honk honk" by AmishRob (CC0) - https://freesound.org/s/423990/
+- magic.mp3: "Cliche Magic Spell Sound" by qubodup (CC0) - https://freesound.org/s/817466/
+- tada.mp3: "Tada Fanfare A" by plasterbrain (CC0) - https://freesound.org/s/397355/
+- slide.mp3: "classic dizzy take slide whistle.wav" by martian (CC0) - https://freesound.org/s/403002/
+- pop.mp3: "S24-24 Comedy cartoon cork pop.wav" by craigsmith (CC0) - https://freesound.org/s/676000/

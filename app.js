@@ -11,6 +11,17 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const COLORS = ['#ff6b6b', '#4d9fff', '#3cbf7f', '#ffa62b', '#9b7bff', '#ff7eb6', '#22b8c4', '#e0b100', '#7cb342', '#ff8a5c', '#5c7cfa', '#c06cf0'];
 const colorOf = p => COLORS[(p && p.c >= 0 ? p.c : 0) % COLORS.length];
 const IS_HOST = location.hash === '#host';
+// Tiếng riêng của từng em (snd/*.mp3, CC0 Freesound – xem snd/CREDITS.txt). 'bell' = chuông tự tạo.
+const SND = [
+  ['bell', '🔔', 'Bell'], ['duck', '🦆', 'Duck'], ['cat', '🐱', 'Cat'], ['dog', '🐶', 'Dog'], ['frog', '🐸', 'Frog'],
+  ['cow', '🐮', 'Cow'], ['pig', '🐷', 'Pig'], ['goat', '🐐', 'Goat'], ['lion', '🦁', 'Lion'], ['monkey', '🐵', 'Monkey'],
+  ['rooster', '🐓', 'Rooster'], ['airhorn', '📢', 'Air horn'], ['boing', '🦘', 'Boing'], ['laser', '⚡', 'Laser'],
+  ['coin', '🪙', 'Coin'], ['kazoo', '🎉', 'Kazoo'], ['carhorn', '🚗', 'Car horn'], ['magic', '✨', 'Magic'],
+  ['tada', '🎺', 'Ta-da'], ['slide', '🎢', 'Whistle'], ['pop', '🍾', 'Pop'],
+].map(([id, e, name]) => ({ id, e, name }));
+const SNDBY = Object.fromEntries(SND.map(x => [x.id, x]));
+const sndFile = id => `snd/${id}.mp3?v=1`;
+const emojiOf = p => SNDBY[p && p.s]?.e || '🔔';
 const Q = new URLSearchParams(location.search);
 const app = $('#app');
 
@@ -52,8 +63,24 @@ function bell(at, f, vol) {
     o.connect(g).connect(a.destination); o.start(at); o.stop(at + 1.5);
   });
 }
+const rawSnd = {}, bufSnd = {};
+function loadSounds() {
+  SND.forEach(x => { if (x.id !== 'bell') fetch(sndFile(x.id)).then(r => r.arrayBuffer()).then(ab => { rawSnd[x.id] = ab; }).catch(() => {}); });
+}
+async function bufOf(id) {
+  if (bufSnd[id]) return bufSnd[id];
+  if (!rawSnd[id]) return null;
+  return (bufSnd[id] = await audio().decodeAudioData(rawSnd[id].slice(0)));
+}
 const sfx = {
   on: localStorage.getItem('bz.mute') !== '1',
+  async sig(id) {
+    if (!this.on) return;
+    const b = id && id !== 'bell' ? await bufOf(id).catch(() => null) : null;
+    if (!b) return this.ding();
+    const a = audio(), src = a.createBufferSource();
+    src.buffer = b; src.connect(a.destination); src.start();
+  },
   ding() { if (!this.on) return; const t = audio().currentTime; bell(t, 1046.5, .5); bell(t + .16, 1318.5, .45); },
   blip() {
     if (!this.on) return;
@@ -124,6 +151,7 @@ async function host() {
   </div>`;
 
   const room = 'games/bz' + code;
+  loadSounds();
   let S = { round: { n: 1, k: 1 }, players: {} };
   let shownFirst = '', revealTimer = 0, stageSig = '', listSig = '', seenPlayers = null, autoQR = true;
 
@@ -132,7 +160,10 @@ async function host() {
   qrbig.onclick = () => { qrbig.hidden = true; autoQR = false; };
   const unlock = () => {
     audio();
-    if (ac.state === 'running') { $('#soundhint').remove(); document.removeEventListener('pointerdown', unlock); }
+    if (ac.state === 'running') {
+      $('#soundhint')?.remove(); document.removeEventListener('pointerdown', unlock);
+      SND.forEach(x => bufOf(x.id).catch(() => {})); // giải mã sẵn để kêu ngay
+    }
   };
   document.addEventListener('pointerdown', unlock);
   wakeLock();
@@ -160,18 +191,24 @@ async function host() {
     else if (e.code === 'Escape') qrbig.hidden = true;
   });
   $('#plist').onclick = e => {
+    const pl = e.target.closest('[data-play]');
+    if (pl) return sfx.sig(pl.dataset.play);
     const b = e.target.closest('[data-kick]');
-    if (b && confirm('Remove ' + b.dataset.name + '?')) D.remove(R(room + '/players/' + b.dataset.kick));
+    if (!b || !confirm('Remove ' + b.dataset.name + '?')) return;
+    const upd = { [b.dataset.kick]: null };
+    for (const [sid, owner] of Object.entries(S.players._snd || {})) if (owner === b.dataset.kick) upd['_snd/' + sid] = null;
+    D.update(R(room + '/players'), upd);
   };
 
   function render() {
     const bz = buzzesOf(S);
     const first = bz[0];
     const key = first ? `${S.round.n}.${S.round.k}` : '';
-    // Có người bấm đầu tiên của lượt này → kêu ngay, chờ 0,3 s cho các lần bấm sát nút về rồi mới công bố.
+    // Có người bấm đầu tiên của lượt này → chờ 0,3 s cho các lần bấm sát nút về, rồi công bố + phát tiếng riêng của em thắng.
     if (key && key !== shownFirst) {
-      shownFirst = key; sfx.ding();
-      clearTimeout(revealTimer); revealTimer = setTimeout(() => { revealTimer = 0; render(); }, 300);
+      shownFirst = key;
+      clearTimeout(revealTimer);
+      revealTimer = setTimeout(() => { revealTimer = 0; const w = buzzesOf(S)[0]; if (w) sfx.sig(w.s); render(); }, 300);
     } else if (!key) shownFirst = '';
     renderStage(bz, !!revealTimer);
     renderPlayers(bz);
@@ -193,10 +230,10 @@ async function host() {
       html = `
         <div class="winner pop" style="--c:${colorOf(f)}">
           <div class="place">1st</div>
-          <div class="wname">${esc(f.name)}</div>
+          <div class="wname"><span class="wemoji">${emojiOf(f)}</span>${esc(f.name)}</div>
         </div>
         <ol class="later">${bz.slice(1, 8).map((b, i) => `
-          <li style="--c:${colorOf(b)}"><span class="lp">${ordinal(i + 2)}</span><span class="ln">${esc(b.name)}</span><span class="lt">+${((b.t - f.t) / 1000).toFixed(2)} s</span></li>`).join('')}
+          <li style="--c:${colorOf(b)}"><span class="lp">${ordinal(i + 2)}</span><span class="ln">${emojiOf(b)} ${esc(b.name)}</span><span class="lt">+${((b.t - f.t) / 1000).toFixed(2)} s</span></li>`).join('')}
         </ol>`;
     }
     $('#stage').innerHTML = `<div class="qno">Question ${S.round.n}${S.round.k > 1 ? ` · try ${S.round.k}` : ''}</div>${html}${outHtml}`;
@@ -205,13 +242,13 @@ async function host() {
   function renderPlayers(bz) {
     const ps = playersOf(S);
     const pos = Object.fromEntries(bz.map((b, i) => [b.id, i + 1]));
-    const sig = JSON.stringify(ps.map(p => [p.id, p.name, p.on, pos[p.id] || 0, !!(S.round.out || {})[p.id]]));
+    const sig = JSON.stringify(ps.map(p => [p.id, p.name, p.s, p.on, pos[p.id] || 0, !!(S.round.out || {})[p.id]]));
     if (sig === listSig) return;
     listSig = sig;
     $('#pcount').textContent = ps.length;
     $('#plist').innerHTML = ps.length ? ps.map(p => `
       <div class="pchip ${p.on === false ? 'off' : ''} ${(S.round.out || {})[p.id] ? 'isout' : ''}" style="--c:${colorOf(p)}">
-        <span class="dot"></span><span class="pn">${esc(p.name)}</span>
+        <span class="dot"></span><button class="se" data-play="${esc(p.s || 'bell')}" title="Play ${esc(SNDBY[p.s]?.name || 'Bell')}">${emojiOf(p)}</button><span class="pn">${esc(p.name)}</span>
         ${pos[p.id] ? `<span class="pp">${ordinal(pos[p.id])}</span>` : ''}
         <button class="kick" data-kick="${p.id}" data-name="${esc(p.name)}" title="Remove">×</button>
       </div>`).join('') : `<div class="empty">Nobody yet.<br>Students scan the QR code.</div>`;
@@ -234,7 +271,7 @@ function qrDataUrl(text) {
   try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createDataURL(10, 2); } catch { return ''; }
 }
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-const playersOf = S => Object.entries(S.players || {}).filter(([, p]) => p && p.name)
+const playersOf = S => Object.entries(S.players || {}).filter(([id, p]) => id !== '_snd' && p && p.name)
   .map(([id, p]) => ({ id, ...p })).sort((a, b) => (a.j || 0) - (b.j || 0));
 const buzzesOf = S => playersOf(S).filter(p => p.buzz && p.buzz.n === S.round.n && p.buzz.k === S.round.k && !(S.round.out || {})[p.id])
   .map(p => ({ ...p, t: p.buzz.t })).sort((a, b) => a.t - b.t);
@@ -253,7 +290,10 @@ async function student() {
   joinForm(qc || '', name, Q.has('left') ? 'You are out of the room. Join again?' : '');
 }
 
+let unRoom = null;
 function joinForm(code, name, msg) {
+  if (unRoom) { unRoom(); unRoom = null; }
+  let pick = localStorage.getItem('bz.snd') || '', taken = {}, roomCode = '', preview = null;
   app.innerHTML = `
   <form class="join" id="jf" autocomplete="off">
     <div class="jbell">🔔</div>
@@ -261,25 +301,77 @@ function joinForm(code, name, msg) {
     ${msg ? `<div class="jmsg">${esc(msg)}</div>` : ''}
     <label>Room code<input id="jc" inputmode="numeric" maxlength="4" placeholder="1234" value="${esc(code)}"></label>
     <label>Your name<input id="jn" maxlength="16" placeholder="Name" value="${esc(name)}"></label>
+    <div class="jlab">Pick your sound <small>(tap to listen)</small></div>
+    <div class="sgrid" id="sgrid"></div>
+    <div class="jmsg" id="jerr" hidden></div>
     <button class="jgo" id="jgo">Join</button>
   </form>`;
-  const jc = $('#jc'), jn = $('#jn');
+  const jc = $('#jc'), jn = $('#jn'), grid = $('#sgrid'), jerr = $('#jerr');
+  const err = t => { jerr.hidden = !t; jerr.textContent = t || ''; };
+  const drawGrid = () => {
+    if (taken[pick] && taken[pick] !== uid) pick = '';
+    grid.innerHTML = SND.map(x => {
+      const who = taken[x.id] && taken[x.id] !== uid ? taken[x.id] : '';
+      return `<button type="button" class="stile ${pick === x.id ? 'on' : ''} ${who ? 'taken' : ''}" data-s="${x.id}" ${who ? 'disabled' : ''}>
+        <span class="se">${x.e}</span><span class="sn">${who ? esc(nameOf(who)) : esc(x.name)}</span></button>`;
+    }).join('');
+  };
+  let players = {};
+  const nameOf = id => players[id]?.name || 'Taken';
+  // Theo dõi phòng để biết tiếng nào đã có người giữ (chỉ tính người còn trong phòng)
+  const watch = () => {
+    const c = jc.value.replace(/\D/g, '');
+    if (c === roomCode) return;
+    roomCode = c; if (unRoom) { unRoom(); unRoom = null; }
+    taken = {}; players = {}; drawGrid();
+    if (c.length !== 4) return;
+    unRoom = D.onValue(R(`games/bz${c}/players`), snap => {
+      players = snap.val() || {};
+      taken = {};
+      for (const [sid, owner] of Object.entries(players._snd || {})) if (players[owner]?.name) taken[sid] = owner;
+      drawGrid();
+    });
+  };
+  jc.addEventListener('input', watch);
+  watch(); drawGrid();
+  grid.onclick = e => {
+    const t = e.target.closest('[data-s]');
+    if (!t || t.disabled) return;
+    pick = t.dataset.s; err(''); drawGrid();
+    try { // nghe thử trên điện thoại (chỉ lúc chọn)
+      preview?.pause();
+      if (pick === 'bell') { const was = sfx.on; sfx.on = true; sfx.ding(); sfx.on = was; }
+      else { preview = new Audio(sndFile(pick)); preview.play().catch(() => {}); }
+    } catch { }
+  };
   (code ? jn : jc).focus();
   $('#jf').onsubmit = async e => {
     e.preventDefault();
     const c = jc.value.replace(/\D/g, ''), n = jn.value.trim().replace(/\s+/g, ' ');
     if (c.length !== 4) return shake(jc);
     if (!n) return shake(jn);
-    $('#jgo').disabled = true; $('#jgo').textContent = '…';
-    const room = await get(`games/bz${c}/host`).catch(() => null);
-    if (!room) { joinForm(c, n, 'No room with this code. Check the code on the screen.'); return; }
+    if (!pick) { err('Pick your sound first 🔔'); grid.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    const go = $('#jgo'); go.disabled = true; go.textContent = '…';
+    const fail = t => { err(t); go.disabled = false; go.textContent = 'Join'; };
+    if (!(await get(`games/bz${c}/host`).catch(() => null))) return fail('No room with this code. Check the code on the screen.');
     const ps = (await get(`games/bz${c}/players`)) || {};
+    // Giữ tiếng: ai ghi trước được trước (transaction), chủ cũ đã rời phòng thì lấy lại được
+    const stale = ps._snd?.[pick];
+    const res = await D.runTransaction(R(`games/bz${c}/players/_snd/${pick}`),
+      cur => (!cur || cur === uid || (cur === stale && !ps[stale]?.name)) ? uid : undefined).catch(() => null);
+    if (!res || !res.committed) { roomCode = ''; watch(); return fail('Someone just took that sound. Pick another one!'); }
+    const rel = {};
+    for (const [sid, owner] of Object.entries(ps._snd || {})) if (owner === uid && sid !== pick) rel['_snd/' + sid] = null;
     const mine = ps[uid];
-    const used = new Set(Object.values(ps).map(p => p && p.c));
+    const used = new Set(Object.entries(ps).filter(([id]) => id !== '_snd').map(([, p]) => p && p.c));
     let col = mine && mine.c >= 0 ? mine.c : 0;
     if (!(mine && mine.c >= 0)) while (used.has(col) && col < COLORS.length) col++;
-    await D.update(R(`games/bz${c}/players/${uid}`), { name: n, c: col % COLORS.length, on: true, j: mine?.j || now() });
-    localStorage.setItem('bz.name', n); localStorage.setItem('bz.joined', c);
+    await D.update(R(`games/bz${c}/players`), {
+      ...rel, [uid + '/name']: n, [uid + '/c']: col % COLORS.length, [uid + '/on']: true, [uid + '/j']: mine?.j || now(), [uid + '/s']: pick,
+    });
+    localStorage.setItem('bz.name', n); localStorage.setItem('bz.joined', c); localStorage.setItem('bz.snd', pick);
+    if (unRoom) { unRoom(); unRoom = null; }
+    preview?.pause();
     play(c);
   };
 }
@@ -318,13 +410,15 @@ function play(code) {
   $('#pleave').onclick = async () => {
     if (!confirm('Leave this room?')) return;
     await D.onDisconnect(onRef).cancel().catch(() => {});
-    await D.remove(R(`${room}/players/${uid}`));
+    const upd = { [uid]: null };
+    if (S?.players?._snd?.[S.players[uid]?.s] === uid) upd['_snd/' + S.players[uid].s] = null;
+    await D.update(R(`${room}/players`), upd);
     localStorage.removeItem('bz.joined'); location.href = location.pathname;
   };
 
   function show() {
     const me = S.players[uid];
-    $('#pname').textContent = me.name;
+    $('#pname').textContent = emojiOf(me) + ' ' + me.name;
     ph.style.setProperty('--c', colorOf(me));
     const key = `${S.round.n}.${S.round.k}`;
     const bz = buzzesOf(S);
